@@ -287,7 +287,7 @@ let previousSection='';
 PRODUCTS.forEach(p=>{
  if(p.section!==previousSection){const h=document.createElement('h2');h.style.gridColumn='1/-1';h.textContent=p.section;grid.appendChild(h);previousSection=p.section;}
   const card=document.createElement('article');
-  card.className='card';
+  card.className='card';card.dataset.masterId=p.id;
   card.innerHTML=`
     <div class="thumb" data-gp-gallery='${JSON.stringify(p.includedGames?[p.image,p.includedGames.poster]:[p.image])}' data-src="${p.image}" tabindex="0" role="button" aria-label="Open image of ${p.title}">
       <img src="${p.image}" alt="${p.title}">
@@ -320,10 +320,12 @@ PRODUCTS.forEach(p=>{
   grid.appendChild(card);
 });
 
+// Reprice legacy cards and purchase links from the same master inventory.
+(async()=>{try{const res=await fetch('https://gamesplanet13.github.io/arcade-accessories-/data/master-products.json?t='+Date.now(),{cache:'no-store'});if(!res.ok)return;const {records={}}=await res.json();for(const p of PRODUCTS){let r=Object.values(records).find(x=>x.id===p.id);if(p.id==='ps2-7xxx')r=records['ps2 black console - build your set'];if(p.id==='ps3-slim-500')r=Object.values(records).find(x=>x.id==='be9d50ad8fec');if(r?.aliasOf)r=records[r.aliasOf]||r;if(!r)continue;const card=grid.querySelector('[data-master-id="'+p.id+'"]');if(!card)continue;if(r.hiddenFromStore||r.available===false||r.stock===0){p.available=false;card.hidden=true;card.style.display='none';continue;}if(r.price!=null&&Number.isFinite(Number(r.price))){p.price=Number(r.price);card.querySelector('.price').textContent=formatRs(p.price);}}}catch(e){console.warn('Price sync unavailable',e);}})();
 /* Click handlers: Buy, thumbnails, modal close */
 document.addEventListener('click',e=>{
   const buy = e.target.closest('.buy-now'); if(buy){
-    const id = buy.getAttribute('data-id'); const product = PRODUCTS.find(x=>x.id===id); if(!product) return; if(product.buyUrl){window.location.href=product.buyUrl;return;}
+    const id = buy.getAttribute('data-id'); const product = PRODUCTS.find(x=>x.id===id); if(!product||product.available===false) return; if(product.buyUrl){window.location.href=product.buyUrl;return;}
     const params = new URLSearchParams();
     params.set('product', product.title);
     params.set('variant', `Firmware ${product.fw}, ${product.storage}, ${product.condition}, ${product.controllersIncluded} (${product.controllerType})`);
